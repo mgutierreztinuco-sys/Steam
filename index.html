@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Steam</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+  <style>
+    body { background: #1b2838; color: #c6d4df; font-family: "Roboto", Arial, sans-serif; }
+    .steam-blue { color: #66c0f4; }
+    .header { background: #171a21; border-bottom: 3px solid #2a475e; }
+    .game-card { transition: transform 0.2s, box-shadow 0.2s; }
+    .game-card:hover { transform: translateY(-6px); box-shadow: 0 10px 20px rgba(0,0,0,0.7); }
+    .tab-active { border-bottom: 3px solid #66c0f4; color: white; }
+  </style>
+</head>
+<body class="pb-12">
+
+  <!-- HEADER -->
+  <header class="header py-4 sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-6 flex items-center justify-between">
+      <div class="flex items-center gap-10">
+        <div onclick="switchTab(0)" class="flex items-center gap-2 cursor-pointer">
+          <span class="text-4xl font-black tracking-[-2px] steam-blue">STEAM</span>
+        </div>
+
+        <nav class="flex gap-8 text-sm font-medium">
+          <a onclick="switchTab(0)" class="cursor-pointer hover:text-white tab-active" id="tab-store">TIENDA</a>
+          <a onclick="switchTab(1)" class="cursor-pointer hover:text-white" id="tab-library">BIBLIOTECA</a>
+          <a href="#" class="hover:text-white">COMUNIDAD</a>
+          <a href="#" class="hover:text-white">SOPORTE</a>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-6">
+        <div class="relative w-96">
+          <input type="text" class="w-full bg-[#2a475e] border border-[#4a5c6b] py-2 px-4 pl-10 rounded text-sm focus:border-[#66c0f4] outline-none" placeholder="Buscar juegos y más...">
+          <i class="fas fa-search absolute left-4 top-3 text-gray-400"></i>
+        </div>
+        <i class="fas fa-bell text-xl hover:text-white cursor-pointer"></i>
+        <i onclick="toggleCart()" class="fas fa-shopping-cart text-xl hover:text-white cursor-pointer"></i>
+        <div class="flex items-center gap-2 cursor-pointer">
+          <span class="text-sm">Mi Cuenta</span>
+          <div class="w-8 h-8 bg-gray-600 rounded-full flex items-center justify-center">👤</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENIDO -->
+  <div class="max-w-7xl mx-auto px-6">
+
+    <!-- TIENDA (Tab 0) -->
+    <div id="content-store">
+      <div class="h-96 bg-gradient-to-r from-purple-900 via-blue-900 to-cyan-900 rounded-2xl mt-8 flex items-center justify-center relative overflow-hidden">
+        <div class="text-center z-10">
+          <h1 class="text-5xl font-bold mb-4">¡Bienvenido a tu Steam!</h1>
+          <p class="text-2xl">Explora y juega tus juegos favoritos</p>
+        </div>
+      </div>
+
+      <h2 class="text-2xl font-bold mt-12 mb-6">Ofertas Especiales</h2>
+      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6" id="offers-container">
+        <!-- Ofertas -->
+      </div>
+    </div>
+
+    <!-- BIBLIOTECA (Tab 1) -->
+    <div id="content-library" class="hidden">
+      <h1 class="text-3xl font-bold mt-8 mb-2">Tu Biblioteca</h1>
+      <p class="text-[#8f9ba8]">5 juegos instalados</p>
+      
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6 mt-8" id="library-container">
+        <!-- Juegos de biblioteca -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const games = [
+      { title: "Resident Evil 2", image: "re1.png", file: "game1.html" },
+      { title: "CONTRA 2", image: "con2.png", file: "game2.html" },
+      { title: "PAC-MAN", image: "min3.png", file: "game3.html" },
+      { title: "SNAKE", image: "sn4.png", file: "game4.html" },
+      { title: "JUEGO DE CARRERAS", image: "ju5.png", file: "game5.html" }
+    ];
+
+    function renderLibrary() {
+      const container = document.getElementById('library-container');
+      container.innerHTML = '';
+      games.forEach(game => {
+        const div = document.createElement('div');
+        div.className = "game-card bg-[#2a475e] rounded overflow-hidden cursor-pointer";
+        div.innerHTML = `
+          <img src="${game.image}" class="w-full h-52 object-cover">
+          <div class="p-4">
+            <h3 class="font-medium mb-4">${game.title}</h3>
+            <button onclick="playGame('${game.file}'); event.stopImmediatePropagation()" 
+                    class="w-full py-3 bg-[#66c0f4] hover:bg-[#4a9ed4] text-black font-bold rounded flex items-center justify-center gap-2">
+              <i class="fas fa-play"></i> JUGAR
+            </button>
+          </div>
+        `;
+        div.onclick = () => playGame(game.file);
+        container.appendChild(div);
+      });
+    }
+
+    function renderOffers() {
+      const container = document.getElementById('offers-container');
+      container.innerHTML = '';
+      games.forEach(game => {
+        const div = document.createElement('div');
+        div.className = "game-card bg-[#2a475e] rounded overflow-hidden cursor-pointer";
+        div.innerHTML = `
+          <div class="relative">
+            <img src="${game.image}" class="w-full h-52 object-cover">
+            <div class="absolute top-3 left-3 bg-red-600 text-xs px-3 py-1 font-bold">OFERTA</div>
+          </div>
+          <div class="p-4">
+            <h3 class="font-medium">${game.title}</h3>
+            <p class="text-green-400 font-bold">GRATIS</p>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function playGame(filename) {
+      window.location.href = filename;
+    }
+
+    function switchTab(tab) {
+      document.getElementById('content-store').classList.toggle('hidden', tab !== 0);
+      document.getElementById('content-library').classList.toggle('hidden', tab !== 1);
+
+      document.getElementById('tab-store').classList.toggle('tab-active', tab === 0);
+      document.getElementById('tab-library').classList.toggle('tab-active', tab === 1);
+    }
+
+    function toggleCart() {
+      alert("🛒 Carrito vacío (simulado)");
+    }
+
+    // Inicializar
+    window.onload = () => {
+      renderOffers();
+      renderLibrary();
+      switchTab(1); // Empieza en Biblioteca
+    };
+  </script>
+</body>
+</html>

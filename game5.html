@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Traffic Dodge - Steam</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #0a0a0a; margin: 0; font-family: Arial, sans-serif; overflow: hidden; }
+    canvas { display: block; margin: 20px auto; border: 4px solid #f59e0b; border-radius: 12px; box-shadow: 0 0 40px rgba(245, 158, 11, 0.5); }
+  </style>
+</head>
+<body class="min-h-screen bg-[#1b2838] text-white flex flex-col items-center">
+
+  <div class="w-full max-w-4xl">
+    <header class="flex justify-between items-center p-4 border-b border-[#f59e0b] bg-[#171a21]">
+      <h1 class="text-4xl font-bold text-[#f59e0b]">TRAFFIC DODGE</h1>
+      <button onclick="window.location.href='index.html'" 
+              class="px-6 py-2 bg-[#2a475e] hover:bg-[#f59e0b] hover:text-black transition rounded font-medium">
+        ← Volver a Steam
+      </button>
+    </header>
+
+    <canvas id="game" width="600" height="700"></canvas>
+
+    <div class="bg-[#2a475e] py-4 px-8 flex justify-between text-lg font-mono">
+      <div>Puntuación: <span id="score" class="text-[#f59e0b] font-bold">0</span></div>
+      <div>Velocidad: <span id="speed" class="text-white">1</span></div>
+      <div>Record: <span id="highscore" class="text-orange-400">0</span></div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    
+    let player = { x: 280, y: 550, width: 50, height: 80, speed: 8 };
+    let cars = [];
+    let score = 0;
+    let gameSpeed = 4;
+    let gameOver = false;
+    let highScore = localStorage.getItem('trafficHighScore') || 0;
+    let keys = {};
+
+    document.getElementById('highscore').textContent = highScore;
+
+    // Controles
+    window.addEventListener('keydown', e => {
+      keys[e.key.toLowerCase()] = true;
+      if ((e.key === 'r' || e.key === 'R') && gameOver) restartGame();
+    });
+    window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+    function spawnCar() {
+      const lane = [80, 190, 310, 420][Math.floor(Math.random() * 4)];
+      cars.push({
+        x: lane,
+        y: -80,
+        width: 48,
+        height: 85,
+        speed: gameSpeed + Math.random() * 2,
+        color: ['#ef4444', '#3b82f6', '#eab308', '#22c55e'][Math.floor(Math.random()*4)]
+      });
+    }
+
+    function update() {
+      if (gameOver) return;
+
+      // Movimiento jugador
+      if (keys['a'] || keys['arrowleft']) player.x -= player.speed;
+      if (keys['d'] || keys['arrowright']) player.x += player.speed;
+
+      player.x = Math.max(40, Math.min(510, player.x));
+
+      // Actualizar coches
+      for (let i = cars.length - 1; i >= 0; i--) {
+        let c = cars[i];
+        c.y += c.speed;
+
+        // Colisión
+        if (!(player.x + player.width < c.x || 
+              player.x > c.x + c.width || 
+              player.y + player.height < c.y || 
+              player.y > c.y + c.height)) {
+          gameOver = true;
+        }
+
+        if (c.y > 750) cars.splice(i, 1);
+      }
+
+      score += 1;
+      document.getElementById('score').textContent = Math.floor(score / 5);
+
+      // Aumentar dificultad
+      if (score % 400 === 0) {
+        gameSpeed += 0.6;
+        document.getElementById('speed').textContent = Math.floor(gameSpeed);
+      }
+
+      // Spawn
+      if (Math.random() < 0.07) spawnCar();
+    }
+
+    function drawRoad() {
+      // Césped
+      ctx.fillStyle = '#166534';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Carretera
+      ctx.fillStyle = '#1f2937';
+      ctx.fillRect(50, 0, 500, canvas.height);
+
+      // Líneas de carretera
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 8;
+      for (let i = -100; i < canvas.height + 100; i += 80) {
+        let y = (i + (score * 2) % 80);
+        ctx.beginPath();
+        ctx.moveTo(180, y);
+        ctx.lineTo(180, y + 40);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(420, y);
+        ctx.lineTo(420, y + 40);
+        ctx.stroke();
+      }
+    }
+
+    function draw() {
+      drawRoad();
+
+      // Coche del jugador
+      ctx.fillStyle = '#22d3ee';
+      ctx.fillRect(player.x, player.y, player.width, player.height);
+      ctx.fillStyle = '#67e8f9';
+      ctx.fillRect(player.x + 8, player.y + 15, player.width - 16, 25); // ventana
+
+      // Ruedas
+      ctx.fillStyle = '#1e2937';
+      ctx.fillRect(player.x + 5, player.y + 10, 12, 15);
+      ctx.fillRect(player.x + player.width - 17, player.y + 10, 12, 15);
+      ctx.fillRect(player.x + 5, player.y + player.height - 25, 12, 15);
+      ctx.fillRect(player.x + player.width - 17, player.y + player.height - 25, 12, 15);
+
+      // Coches enemigos
+      cars.forEach(car => {
+        ctx.fillStyle = car.color;
+        ctx.fillRect(car.x, car.y, car.width, car.height);
+        ctx.fillStyle = '#1e2937';
+        ctx.fillRect(car.x + 6, car.y + 18, car.width - 12, 22);
+      });
+
+      if (gameOver) {
+        ctx.fillStyle = 'rgba(0,0,0,0.85)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#ef4444';
+        ctx.font = 'bold 55px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('CHOQUE!', canvas.width/2, canvas.height/2 - 30);
+        
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '30px Arial';
+        ctx.fillText(`Puntuación: ${Math.floor(score/5)}`, canvas.width/2, canvas.height/2 + 30);
+        ctx.fillText('Presiona R para Revivir', canvas.width/2, canvas.height/2 + 80);
+      }
+    }
+
+    function gameLoop() {
+      update();
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    function restartGame() {
+      if (score/5 > highScore) {
+        highScore = Math.floor(score/5);
+        localStorage.setItem('trafficHighScore', highScore);
+        document.getElementById('highscore').textContent = highScore;
+      }
+      player.x = 280;
+      cars = [];
+      score = 0;
+      gameSpeed = 4;
+      gameOver = false;
+      document.getElementById('score').textContent = '0';
+      document.getElementById('speed').textContent = '1';
+    }
+
+    // Iniciar
+    gameLoop();
+    setInterval(() => { if (!gameOver) spawnCar(); }, 600);
+  </script>
+</body>
+</html>

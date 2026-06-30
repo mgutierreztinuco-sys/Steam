@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PAC-MAN</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #000; margin: 0; overflow: hidden; font-family: Arial; }
+    canvas { display: block; margin: 20px auto; border: 8px solid #ffd700; }
+  </style>
+</head>
+<body class="min-h-screen bg-black flex flex-col items-center text-yellow-400">
+
+  <h1 class="text-5xl font-bold mt-6">PAC-MAN</h1>
+
+  <canvas id="game" width="672" height="744"></canvas>
+
+  <div class="flex justify-between w-[672px] text-xl mt-2">
+    <div>SCORE: <span id="score">00000</span></div>
+    <div>HIGH: <span id="highscore">14520</span></div>
+    <div id="lives">❤️ ❤️ ❤️</div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const TILE = 24;
+
+    let score = 0;
+    let lives = 3;
+    let gameOver = false;
+
+    const map = [
+      "############################",
+      "#............##............#",
+      "#.####.#####.##.#####.####.#",
+      "#o####.#####.##.#####.####o#",
+      "#.####.#####.##.#####.####.#",
+      "#..........................#",
+      "#.####.##.########.##.####.#",
+      "#.####.##.########.##.####.#",
+      "#......##....##....##......#",
+      "######.#####.##.#####.######",
+      "     #.#####.##.#####.#     ",
+      "     #.##          ##.#     ",
+      "     #.## ###--### ##.#     ",
+      "######.## #      # ##.######",
+      "      .   #      #   .      ",
+      "######.## #      # ##.######",
+      "     #.## ######## ##.#     ",
+      "     #.##          ##.#     ",
+      "     #.## ######## ##.#     ",
+      "######.## ######## ##.######",
+      "#............##............#",
+      "#.####.#####.##.#####.####.#",
+      "#.####.#####.##.#####.####.#",
+      "#o..##................##..o#",
+      "#.######.########.######.#",
+      "#..........................#",
+      "############################"
+    ];
+
+    let pacman = { x: 13.5, y: 23, dir: "left", nextDir: "left" };
+    let dots = [];
+    let ghosts = [];
+
+    const dirs = {
+      left:  {x: -1, y: 0},
+      right: {x:  1, y: 0},
+      up:    {x:  0, y: -1},
+      down:  {x:  0, y:  1}
+    };
+
+    function createDots() {
+      dots = [];
+      for (let y = 0; y < map.length; y++) {
+        for (let x = 0; x < map[y].length; x++) {
+          if (map[y][x] === '.') dots.push({x, y, big: false});
+          if (map[y][x] === 'o') dots.push({x, y, big: true});
+        }
+      }
+    }
+
+    function createGhosts() {
+      ghosts = [
+        {x:13.5, y:11, color:"#f00", dir:"up"},
+        {x:12.5, y:14, color:"#ffb8ff", dir:"left"},
+        {x:13.5, y:14, color:"#0ff", dir:"right"},
+        {x:14.5, y:14, color:"#fb0", dir:"down"}
+      ];
+    }
+
+    document.addEventListener("keydown", e => {
+      if (gameOver) return;
+      if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") pacman.nextDir = "left";
+      if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") pacman.nextDir = "right";
+      if (e.key === "ArrowUp" || e.key.toLowerCase() === "w") pacman.nextDir = "up";
+      if (e.key === "ArrowDown" || e.key.toLowerCase() === "s") pacman.nextDir = "down";
+    });
+
+    function isWall(x, y) {
+      const cx = Math.floor(x);
+      const cy = Math.floor(y);
+      if (cy < 0 || cy >= map.length || cx < 0 || cx >= map[0].length) return true;
+      return map[cy][cx] === "#";
+    }
+
+    function update() {
+      if (gameOver) return;
+
+      // Cambiar dirección si es posible
+      let tx = pacman.x + dirs[pacman.nextDir].x * 0.4;
+      let ty = pacman.y + dirs[pacman.nextDir].y * 0.4;
+      if (!isWall(tx, ty)) pacman.dir = pacman.nextDir;
+
+      // Mover
+      tx = pacman.x + dirs[pacman.dir].x * 0.25;
+      ty = pacman.y + dirs[pacman.dir].y * 0.25;
+      if (!isWall(tx, ty)) {
+        pacman.x = tx;
+        pacman.y = ty;
+      }
+
+      // Comer dots
+      for (let i = dots.length - 1; i >= 0; i--) {
+        let d = dots[i];
+        if (Math.hypot(pacman.x - d.x, pacman.y - d.y) < 0.6) {
+          score += d.big ? 50 : 10;
+          dots.splice(i, 1);
+        }
+      }
+
+      // Mover fantasmas
+      ghosts.forEach(g => {
+        if (Math.random() < 0.06) {
+          let opts = Object.keys(dirs).filter(d => !isWall(g.x + dirs[d].x*0.3, g.y + dirs[d].y*0.3));
+          if (opts.length) g.dir = opts[Math.floor(Math.random()*opts.length)];
+        }
+        g.x += dirs[g.dir].x * 0.1;
+        g.y += dirs[g.dir].y * 0.1;
+      });
+
+      document.getElementById("score").textContent = String(score).padStart(5, "0");
+      document.getElementById("lives").textContent = "❤️ ".repeat(lives);
+    }
+
+    function draw() {
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Paredes
+      for (let y = 0; y < map.length; y++) {
+        for (let x = 0; x < map[y].length; x++) {
+          if (map[y][x] === "#") {
+            ctx.fillStyle = "#00f";
+            ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+          }
+        }
+      }
+
+      // Dots
+      ctx.fillStyle = "#fff";
+      dots.forEach(d => {
+        ctx.beginPath();
+        ctx.arc(d.x * TILE + TILE/2, d.y * TILE + TILE/2, d.big ? 8 : 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Pac-Man
+      ctx.fillStyle = "#ff0";
+      ctx.beginPath();
+      ctx.arc(pacman.x * TILE + TILE/2, pacman.y * TILE + TILE/2, TILE/2 - 3, 0.2, Math.PI * 2 - 0.2);
+      ctx.lineTo(pacman.x * TILE + TILE/2, pacman.y * TILE + TILE/2);
+      ctx.fill();
+
+      // Fantasmas
+      ghosts.forEach(g => {
+        ctx.fillStyle = g.color;
+        ctx.fillRect(g.x * TILE + 3, g.y * TILE + 3, TILE - 6, TILE - 12);
+      });
+
+      if (gameOver) {
+        ctx.fillStyle = "red";
+        ctx.font = "bold 48px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("GAME OVER", canvas.width/2, canvas.height/2);
+      }
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    // Iniciar
+    createDots();
+    createGhosts();
+    loop();
+  </script>
+</body>
+</html>

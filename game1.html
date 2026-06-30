@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resident Evil 4 - PS2 Style</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { margin: 0; overflow: hidden; background: #000; font-family: Arial; }
+    canvas { display: block; }
+    .hud { font-family: 'Courier New', monospace; text-shadow: 0 0 10px red; }
+  </style>
+</head>
+<body class="min-h-screen bg-black text-white">
+
+  <header class="absolute top-0 left-0 right-0 z-20 flex justify-between items-center p-4 bg-black/70">
+    <h1 class="text-4xl font-bold text-red-600 tracking-widest">RESIDENT EVIL 4</h1>
+    <button onclick="window.location.href='index.html'" 
+            class="px-6 py-2 bg-red-900 hover:bg-red-700 transition rounded">
+      ← Volver a Steam
+    </button>
+  </header>
+
+  <div id="hud" class="hud absolute bottom-6 left-6 right-6 z-20 flex justify-between text-xl pointer-events-none">
+    <div>Salud: <span id="health" class="text-red-500">100</span></div>
+    <div>Munición: <span id="ammo" class="text-yellow-400">12</span></div>
+    <div class="text-center">RE4</div>
+  </div>
+
+  <script>
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1a1a1a);
+    scene.fog = new THREE.Fog(0x1a1a1a, 20, 80);
+
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 200);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    // Luces (ambiente oscuro)
+    const ambient = new THREE.AmbientLight(0x404040, 0.6);
+    scene.add(ambient);
+    const dirLight = new THREE.DirectionalLight(0xffaaaa, 0.8);
+    dirLight.position.set(10, 30, 20);
+    scene.add(dirLight);
+
+    // Suelo
+    const floorGeo = new THREE.PlaneGeometry(100, 100);
+    const floorMat = new THREE.MeshLambertMaterial({ color: 0x2a2a2a });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    scene.add(floor);
+
+    let player = { mesh: null, speed: 0.25, health: 100, ammo: 12 };
+    let bullets = [];
+    let zombies = [];
+    let keys = {};
+    let mouseDown = false;
+
+    // Crear Leon (jugador)
+    function createPlayer() {
+      const group = new THREE.Group();
+      
+      // Cuerpo
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(1.2, 2, 0.6),
+        new THREE.MeshLambertMaterial({ color: 0x1e3a8a })
+      );
+      body.position.y = 1;
+      group.add(body);
+
+      // Cabeza
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.5, 32, 32),
+        new THREE.MeshLambertMaterial({ color: 0xffdbac })
+      );
+      head.position.y = 2.4;
+      group.add(head);
+
+      scene.add(group);
+      player.mesh = group;
+      player.mesh.position.set(0, 0, 10);
+    }
+
+    createPlayer();
+
+    // Crear Zombie
+    function createZombie(x, z) {
+      const group = new THREE.Group();
+      
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 2, 1),
+        new THREE.MeshLambertMaterial({ color: 0x14532d })
+      );
+      body.position.y = 1;
+      group.add(body);
+
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.45, 32, 32),
+        new THREE.MeshLambertMaterial({ color: 0x4ade80 })
+      );
+      head.position.y = 2.2;
+      group.add(head);
+
+      group.position.set(x, 0, z);
+      scene.add(group);
+      zombies.push({ mesh: group, health: 3, speed: 0.08 });
+    }
+
+    // Disparar
+    function shoot() {
+      if (player.ammo <= 0) return;
+      player.ammo--;
+      document.getElementById('ammo').textContent = player.ammo;
+
+      const bullet = new THREE.Mesh(
+        new THREE.SphereGeometry(0.1, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xffff00 })
+      );
+      
+      bullet.position.copy(player.mesh.position);
+      bullet.position.y += 1.8;
+      
+      const direction = new THREE.Vector3(0, 0, -1);
+      direction.applyQuaternion(player.mesh.quaternion);
+      
+      bullet.userData = { velocity: direction.multiplyScalar(1.2) };
+      scene.add(bullet);
+      bullets.push(bullet);
+    }
+
+    // Controles
+    window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+    window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+    window.addEventListener('mousedown', () => { mouseDown = true; shoot(); });
+    window.addEventListener('mouseup', () => mouseDown = false);
+
+    // Spawnear zombies
+    for (let i = 0; i < 10; i++) {
+      createZombie(Math.random() * 40 - 20, -15 - Math.random() * 30);
+    }
+
+    function update() {
+      if (!player.mesh) return;
+
+      const moveSpeed = player.speed;
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(player.mesh.quaternion);
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(player.mesh.quaternion);
+
+      if (keys['w'] || keys['arrowup']) player.mesh.position.addScaledVector(forward, moveSpeed);
+      if (keys['s'] || keys['arrowdown']) player.mesh.position.addScaledVector(forward, -moveSpeed * 0.7);
+      if (keys['a'] || keys['arrowleft']) player.mesh.position.addScaledVector(right, -moveSpeed);
+      if (keys['d'] || keys['arrowright']) player.mesh.position.addScaledVector(right, moveSpeed);
+
+      // Disparo automático al mantener click
+      if (mouseDown) {
+        if (Math.random() < 0.3) shoot();
+      }
+
+      // Actualizar balas
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.position.add(b.userData.velocity);
+        if (b.position.z < -100) {
+          scene.remove(b);
+          bullets.splice(i, 1);
+        }
+      }
+
+      // Actualizar zombies
+      zombies.forEach((z, index) => {
+        const dir = new THREE.Vector3();
+        dir.subVectors(player.mesh.position, z.mesh.position).normalize();
+        z.mesh.position.addScaledVector(dir, z.speed);
+
+        // Colisión simple
+        if (z.mesh.position.distanceTo(player.mesh.position) < 2) {
+          player.health -= 0.3;
+          document.getElementById('health').textContent = Math.floor(player.health);
+          if (player.health <= 0) alert("GAME OVER - Has sido infectado");
+        }
+
+        // Colisión con balas
+        for (let j = bullets.length - 1; j >= 0; j--) {
+          if (bullets[j].position.distanceTo(z.mesh.position) < 1.5) {
+            z.health--;
+            scene.remove(bullets[j]);
+            bullets.splice(j, 1);
+            if (z.health <= 0) {
+              scene.remove(z.mesh);
+              zombies.splice(index, 1);
+            }
+          }
+        }
+      });
+
+      // Cámara sobre el hombro (estilo RE4)
+      const idealOffset = new THREE.Vector3(0, 4, 8);
+      idealOffset.applyQuaternion(player.mesh.quaternion);
+      idealOffset.add(player.mesh.position);
+      camera.position.lerp(idealOffset, 0.1);
+      
+      const lookAtPos = player.mesh.position.clone();
+      lookAtPos.y += 1.5;
+      camera.lookAt(lookAtPos);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    // Recargar con R
+    document.addEventListener('keydown', e => {
+      if (e.key.toLowerCase() === 'r') {
+        player.ammo = 12;
+        document.getElementById('ammo').textContent = 12;
+      }
+    });
+
+    // Responsive
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>

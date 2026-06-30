@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contra 2 - Steam</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #000; margin: 0; font-family: Arial, sans-serif; overflow: hidden; }
+    canvas { display: block; margin: 20px auto; border: 4px solid #ff0000; image-rendering: pixelated; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#1b2838] text-white flex flex-col items-center">
+
+  <div class="w-full max-w-5xl">
+    <header class="flex justify-between items-center p-4 border-b border-red-800 bg-[#171a21]">
+      <h1 class="text-4xl font-bold text-red-600">CONTRA 2</h1>
+      <button onclick="window.location.href='index.html'" 
+              class="px-6 py-2 bg-[#2a475e] hover:bg-white hover:text-black transition rounded font-medium">
+        ← Volver a Steam
+      </button>
+    </header>
+
+    <canvas id="game" width="900" height="400"></canvas>
+
+    <div class="bg-[#2a475e] py-3 px-8 flex justify-between text-lg font-mono">
+      <div>Vidas: <span id="lives" class="text-red-500">3</span></div>
+      <div>Puntuación: <span id="score" class="text-yellow-400">000000</span></div>
+      <div>Nivel: <span id="level" class="text-white">1</span></div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    
+    let player = { x: 100, y: 250, width: 35, height: 50, speed: 5, jump: -14, velY: 0, onGround: false, facing: 1, lives: 3 };
+    let bullets = [], enemyBullets = [], enemies = [], score = 0, level = 1, gameOver = false, keys = {};
+
+    window.addEventListener('keydown', e => {
+      keys[e.key.toLowerCase()] = true;
+      if (e.key === ' ' && player.onGround) player.velY = player.jump;
+      if (e.key.toLowerCase() === 'f') shoot();
+      if (e.key.toLowerCase() === 'r' && gameOver) restartGame();
+    });
+    window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+    function shoot() {
+      if (gameOver) return;
+      bullets.push({ x: player.x + (player.facing > 0 ? 30 : 0), y: player.y + 20, vx: 15 * player.facing, width: 12, height: 6 });
+    }
+
+    function spawnEnemy() {
+      enemies.push({ x: 850 + Math.random()*100, y: 220 + Math.random()*80, width: 32, height: 48, speed: 2 + level*0.3, health: 2, shootTimer: 0 });
+    }
+
+    function restartGame() {
+      player.lives = 3;
+      player.x = 100;
+      bullets = []; enemyBullets = []; enemies = [];
+      score = 0; level = 1; gameOver = false;
+      for (let i = 0; i < 4; i++) spawnEnemy();
+    }
+
+    function update() {
+      if (gameOver) return;
+
+      if (keys['a'] || keys['arrowleft']) { player.x -= player.speed; player.facing = -1; }
+      if (keys['d'] || keys['arrowright']) { player.x += player.speed; player.facing = 1; }
+
+      player.velY += 0.8;
+      player.y += player.velY;
+
+      if (player.y >= 280) {
+        player.y = 280;
+        player.velY = 0;
+        player.onGround = true;
+      } else player.onGround = false;
+
+      player.x = Math.max(20, Math.min(800, player.x));
+
+      // Balas, enemigos, etc. (mismo código anterior)
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        let b = bullets[i];
+        b.x += b.vx;
+        if (b.x < 0 || b.x > 900) bullets.splice(i, 1);
+      }
+
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        let e = enemies[i];
+        e.x -= e.speed;
+        e.shootTimer++;
+        if (e.shootTimer > 80) {
+          enemyBullets.push({ x: e.x, y: e.y + 20, vx: -8 });
+          e.shootTimer = 0;
+        }
+
+        for (let j = bullets.length - 1; j >= 0; j--) {
+          let b = bullets[j];
+          if (b.x > e.x && b.x < e.x + e.width && b.y > e.y && b.y < e.y + e.height) {
+            e.health--;
+            bullets.splice(j, 1);
+            if (e.health <= 0) {
+              enemies.splice(i, 1);
+              score += 500;
+            }
+          }
+        }
+
+        if (Math.abs(player.x - e.x) < 40 && Math.abs(player.y - e.y) < 50) {
+          player.lives--;
+          enemies.splice(i, 1);
+          if (player.lives <= 0) gameOver = true;
+        }
+      }
+
+      for (let i = enemyBullets.length - 1; i >= 0; i--) {
+        let b = enemyBullets[i];
+        b.x += b.vx;
+        if (b.x < 0) enemyBullets.splice(i, 1);
+        if (Math.abs(b.x - player.x) < 30 && Math.abs(b.y - player.y) < 40) {
+          player.lives--;
+          enemyBullets.splice(i, 1);
+          if (player.lives <= 0) gameOver = true;
+        }
+      }
+
+      if (Math.random() < 0.035 + level * 0.01) spawnEnemy();
+      if (score > level * 8000) level++;
+
+      document.getElementById('lives').textContent = player.lives;
+      document.getElementById('score').textContent = String(score).padStart(6, '0');
+      document.getElementById('level').textContent = level;
+    }
+
+    function draw() {
+      ctx.fillStyle = '#0a1f3a'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#1a3a1a'; ctx.fillRect(0, 320, canvas.width, 80);
+
+      // Jugador
+      ctx.fillStyle = '#00ff00';
+      ctx.fillRect(player.x, player.y, player.width, player.height);
+      ctx.fillStyle = '#ffdd88';
+      ctx.fillRect(player.x + 8, player.y - 8, 18, 18);
+
+      ctx.fillStyle = '#ffff00';
+      ctx.fillRect(player.x + (player.facing > 0 ? 30 : -5), player.y + 22, 15, 6);
+
+      // Balas y enemigos (mismo que antes)
+      ctx.fillStyle = '#ffff00';
+      bullets.forEach(b => ctx.fillRect(b.x, b.y, b.width, b.height));
+
+      ctx.fillStyle = '#ff0000';
+      enemies.forEach(e => {
+        ctx.fillRect(e.x, e.y, e.width, e.height);
+      });
+
+      ctx.fillStyle = '#ff8800';
+      enemyBullets.forEach(b => ctx.fillRect(b.x, b.y, 12, 6));
+
+      if (gameOver) {
+        ctx.fillStyle = 'rgba(0,0,0,0.9)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#ff0000';
+        ctx.font = 'bold 65px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('GAME OVER', canvas.width/2, canvas.height/2 - 30);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '30px Arial';
+        ctx.fillText('Presiona R para Revivir', canvas.width/2, canvas.height/2 + 40);
+      }
+    }
+
+    function gameLoop() {
+      update();
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    gameLoop();
+    for (let i = 0; i < 4; i++) spawnEnemy();
+  </script>
+</body>
+</html>
